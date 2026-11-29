@@ -1,0 +1,8 @@
+{
+  "name": "ansm-bdpm",
+  "private": true,
+  "description": "Widget Grist d'actualisation de la base de données publique des médicaments (ANSM)",
+  "scripts": {
+    "test": "for f in tests/*.test.js; do TZ=Europe/Paris node \"$f\" | tail -1 || exit 1; done"
+  }
+}
