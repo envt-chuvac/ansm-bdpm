@@ -73,7 +73,7 @@ Ils affichent les mêmes sections et ne diffèrent que par la façon de choisir 
 
 | Widget | URL | Choix du médicament |
 |---|---|---|
-| Fiche médicament | `https://envt-chuvac.github.io/ansm-bdpm/fiche/` | Ligne sélectionnée dans le document, ou barre de recherche (nom, code CIS, CIP7, CIP13) |
+| Fiche médicament | `https://envt-chuvac.github.io/ansm-bdpm/fiche/` | Ligne sélectionnée dans le document, ou barre de recherche (nom ; code CIS, CIP7 ou CIP13, complet ou début de code à partir de 3 chiffres) |
 | Classeur | `https://envt-chuvac.github.io/ansm-bdpm/classeur/` | Navigation de fiche en fiche parmi les médicaments retenus par cinq filtres, comme la page Grist |
 
 Accès **complet** pour les deux : ils lisent plusieurs tables (`CIS_bdpm`, `CIS_CIP_bdpm`, `CIS_COMPO_bdpm`,

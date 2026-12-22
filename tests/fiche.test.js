@@ -31,8 +31,24 @@ const idx = ['DOLIPRANE 1000 mg, comprimé', 'PARACETAMOL BIOGARAN 1 g', 'EFFERA
 ok(F.search(idx, 'compr')[0].label.startsWith('DOLIPRANE'), 'recherche par mot');
 ok(F.search(idx, 'efferv comprimé').length === 1, 'recherche multi-mots sans accents');
 ok(F.search(idx, 'para')[0].label.startsWith('PARACETAMOL'), 'début de nom en premier');
-ok(F.search(idx, '60000001')[0].cis === '60000001', 'recherche par CIS');
-ok(F.search(idx, '3400930000001', 30, new Map([['3400930000001', '60000002']]))[0].cis === '60000002', 'recherche par CIP13');
+// Codes : formes des valeurs Grist (texte, nombre, liste), codes complets et débuts de codes
+ok(F.codeText('60002283') === '60002283' && F.codeText(3400949497294) === '3400949497294' && F.codeText(['L', ' 61266250 ']) === '61266250', 'codes en chiffres');
+ok(F.refId(['R', 'CIS_bdpm', 7]) === 7 && F.refId(7) === 7, 'référence');
+const codes = idx.map((m) => ({ code: m.cis, kind: 'CIS', m })).concat([
+  { code: '4949729', kind: 'CIP7', m: idx[1] }, { code: '3400949497294', kind: 'CIP13', m: idx[1] },
+  { code: '4949730', kind: 'CIP7', m: idx[2] }, { code: '3400949497300', kind: 'CIP13', m: idx[2] }]);
+let r1 = F.search(idx, '60000001', 30, codes);
+ok(r1.length === 1 && r1[0].id === 2 && r1[0].match === 'CIS 60000001', 'CIS complet');
+r1 = F.search(idx, '6000000', 30, codes);
+ok(r1.length === 3, 'début de CIS');
+ok(F.search(idx, '4949729', 30, codes)[0].match === 'CIP7 4949729', 'CIP7 complet');
+r1 = F.search(idx, '49497', 30, codes);
+ok(r1.length === 2 && r1[0].id === 2 && r1[1].id === 3, 'début de CIP7');
+ok(F.search(idx, '494972', 30, codes).length === 1, 'début de CIP7 plus précis');
+ok(F.search(idx, '3 400 949 497 294', 30, codes)[0].match === 'CIP13 3400949497294', 'CIP13 avec espaces');
+ok(F.search(idx, '3400949', 30, codes).map((m) => m.id).join() === '2,3', 'début de CIP13');
+ok(F.search(idx, '99999', 30, codes).length === 0, 'code inconnu');
+ok(F.search(idx, '12', 30, codes).length === 0 && F.search(idx, '60000001').length === 0, 'moins de 3 chiffres, ou sans liste de codes');
 ok(F.search(idx, '').length === 0, 'saisie vide');
 // Filtres (widget classeur)
 ok(JSON.stringify(F.cellValues(['L', 'PARACETAMOL', 'CAFEINE', 'PARACETAMOL'])) === '["PARACETAMOL","CAFEINE"]', 'liste Grist dédoublonnée');

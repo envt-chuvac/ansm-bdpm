@@ -62,18 +62,44 @@ const Fiche = (() => {
     return rows.slice().sort((a, b) => rank(a) - rank(b) || txt(a.Libelle_presentation).localeCompare(txt(b.Libelle_presentation), 'fr'));
   }
 
-  // Recherche : tous les mots doivent figurer ; les noms qui commencent par la saisie d'abord
-  function search(index, q, limit = 30, cipIndex = null) {
+  // Code (CIS, CIP7, CIP13) sous forme de chiffres, quelle que soit la forme de la valeur Grist :
+  // texte, nombre (CIP en colonne numérique) ou liste
+  function codeText(v) {
+    if (Array.isArray(v)) {
+      for (const x of (v[0] === 'L' ? v.slice(1) : v)) { const c = codeText(x); if (c) return c; }
+      return '';
+    }
+    if (typeof v === 'number') return isFinite(v) ? String(Math.round(v)) : '';
+    return String(v ?? '').replace(/\D/g, '');
+  }
+  // Référence Grist (numéro de ligne, éventuellement ['R', table, id]) -> numéro de ligne
+  const refId = (v) => (Array.isArray(v) ? v[v.length - 1] : v);
+
+  // Recherche de médicaments.
+  // index : [{ n (nom normalisé), ... }] ; codes : [{ code, kind, m }] (m : élément de index).
+  // Saisie de 3 chiffres ou plus (espaces, points et tirets ignorés) : codes égaux, puis codes
+  // qui commencent par la saisie ; chaque résultat porte le code trouvé (champ match).
+  // Sinon tous les mots doivent figurer dans le nom ; les noms qui commencent par la saisie,
+  // puis par le premier mot, d'abord.
+  function search(index, q, limit = 30, codes = null) {
     const n = norm(q);
     if (!n) return [];
-    const digits = q.replace(/\s/g, '');
-    if (/^\d{7,13}$/.test(digits)) {
-      const out = index.filter((m) => m.cis.startsWith(digits));
-      if (cipIndex) {
-        const cis = cipIndex.get(digits);
-        if (cis) { const m = index.find((x) => x.cis === cis); if (m && !out.includes(m)) out.unshift(m); }
+    const digits = q.replace(/[\s.\-]/g, '');
+    if (/^\d{3,13}$/.test(digits) && codes) {
+      const exact = []; const prefix = []; const seen = new Set();
+      for (const c of codes) {
+        if (!c.code.startsWith(digits)) continue;
+        (c.code === digits ? exact : prefix).push(c);
       }
-      return out.slice(0, limit);
+      prefix.sort((a, b) => a.code.length - b.code.length || a.code.localeCompare(b.code));
+      const out = [];
+      for (const c of exact.concat(prefix)) {
+        if (seen.has(c.m)) continue;
+        seen.add(c.m);
+        out.push(Object.assign({}, c.m, { match: `${c.kind} ${c.code}` }));
+        if (out.length >= limit) break;
+      }
+      return out;
     }
     const words = n.split(' ');
     const hits = [];
@@ -142,6 +168,6 @@ const Fiche = (() => {
     return values.filter((x) => { const n = norm(x.value); return words.every((w) => n.includes(w)); });
   }
 
-  return { search, highlight, cellValues, matches, applyFilters, facet, matchValues, norm, txt, fmtDate, fmtEuro, fmtPct, toRows, groupBy, groupCompo, pickDispo, sortCip };
+  return { codeText, refId, search, highlight, cellValues, matches, applyFilters, facet, matchValues, norm, txt, fmtDate, fmtEuro, fmtPct, toRows, groupBy, groupCompo, pickDispo, sortCip };
 })();
 if (typeof module !== 'undefined') module.exports = Fiche;
