@@ -84,56 +84,7 @@ const Fiche = (() => {
     // Classement : nom qui commence par la saisie, puis par le premier mot, puis mot entier, puis le reste
     const rank = (m) => (m.n.startsWith(n) ? 0 : m.n.startsWith(words[0]) ? 1 : (' ' + m.n).includes(' ' + words[0]) ? 2 : 3);
     hits.sort((a, b) => (rank(a) - rank(b)) || a.n.localeCompare(b.n));
-    if (hits.length) return hits.slice(0, limit);
-    return fuzzy(index, words, limit);
-  }
-
-  // Distance d'édition (insertion, suppression, substitution, inversion de deux lettres), bornée par max
-  function distance(a, b, max) {
-    if (Math.abs(a.length - b.length) > max) return max + 1;
-    let prev2 = null; let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-    for (let i = 1; i <= a.length; i++) {
-      const cur = [i]; let best = i;
-      for (let j = 1; j <= b.length; j++) {
-        let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-        if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
-        cur.push(v); if (v < best) best = v;
-      }
-      if (best > max) return max + 1;
-      prev2 = prev; prev = cur;
-    }
-    return prev[b.length];
-  }
-
-  // Recherche approchée (fautes de frappe) : chaque mot de 4 lettres ou plus doit ressembler au début
-  // d'un mot du nom (1 faute jusqu'à 7 lettres, 2 au-delà) ; les mots courts doivent figurer tels quels.
-  function fuzzy(index, words, limit) {
-    const out = [];
-    for (const m of index) {
-      const tokens = m.t || (m.t = m.n.split(' '));
-      let score = 0;
-      const ok = words.every((w) => {
-        if (w.length < 4) return m.n.includes(w);
-        const max = w.length >= 8 ? 2 : 1;
-        let best = max + 1;
-        for (const t of tokens) {
-          if (Math.abs(t.length - w.length) > max && t.length < w.length) continue;
-          for (let L = Math.max(1, w.length - max); L <= Math.min(t.length, w.length + max); L++) {
-            const d = distance(w, t.slice(0, L), max);
-            if (d < best) best = d;
-            if (best === 0) break;
-          }
-          if (best === 0) break;
-        }
-        score += best;
-        return best <= max;
-      });
-      if (ok) out.push([score, m]);
-    }
-    out.sort((a, b) => a[0] - b[0] || a[1].n.localeCompare(b[1].n));
-    const res = out.slice(0, limit).map(([, m]) => m);
-    res.approx = true;
-    return res;
+    return hits.slice(0, limit);
   }
 
   // Surligne les mots recherchés (comparaison sans accents ni casse)
@@ -152,7 +103,7 @@ const Fiche = (() => {
     return open ? out + '</mark>' : out;
   }
 
-  return { distance, highlight, norm, txt, fmtDate, fmtEuro, fmtPct, toRows, groupBy, groupCompo, pickDispo, sortCip, search };
+  return { highlight, norm, txt, fmtDate, fmtEuro, fmtPct, toRows, groupBy, groupCompo, pickDispo, sortCip, search };
 })();
 if (typeof module !== 'undefined') module.exports = Fiche;
 
@@ -378,8 +329,7 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
       results.classList.toggle('d-none', !input.value.trim()); input.setAttribute('aria-expanded', String(!!input.value.trim()));
       return;
     }
-    results.innerHTML = (hits.approx ? '<div class="list-group-item small text-secondary bg-body-tertiary">Aucun résultat exact — noms approchants :</div>' : '')
-      + hits.map((m, i) => `<div class="list-group-item list-group-item-action ${i === active ? 'active-item' : ''}" role="option" data-i="${i}">
+    results.innerHTML = hits.map((m, i) => `<div class="list-group-item list-group-item-action ${i === active ? 'active-item' : ''}" role="option" data-i="${i}">
       <div>${Fiche.highlight(m.label, input.value, esc)}</div><div class="small text-secondary mono">${esc(m.cis)}</div></div>`).join('');
     results.classList.remove('d-none'); input.setAttribute('aria-expanded', 'true');
   }
@@ -391,8 +341,8 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
     timer = setTimeout(() => { hits = Fiche.search(state.index, input.value, 30, state.cipIndex); active = hits.length ? 0 : -1; showResults(); }, 120);
   });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, hits.length - 1); showResults(); results.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' }); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); showResults(); results.querySelector(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' }); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, hits.length - 1); showResults(); results.children[active]?.scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); showResults(); results.children[active]?.scrollIntoView({ block: 'nearest' }); }
     else if (e.key === 'Enter') { e.preventDefault(); choose(active); }
     else if (e.key === 'Escape') closeResults();
   });

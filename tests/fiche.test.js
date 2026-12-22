@@ -44,21 +44,3 @@ console.log('fiche : surlignage OK');
   assert.deepStrictEqual(r, ['DOLIPRANE 1000 mg, comprimé effervescent', 'PARACETAMOL DOLIPRANE effervescent', 'CODOLIPRANE 500 mg, comprimé effervescent']);
   console.log('fiche : classement OK');
 }
-{
-  ok(F.distance('dopliprane', 'doliprane', 2) === 1, 'distance : lettre en trop');
-  ok(F.distance('dolirpane', 'doliprane', 2) === 1, 'distance : inversion');
-  ok(F.distance('abc', 'xyz', 1) === 2, 'distance bornée');
-  const labels = ['DOLIPRANE 1000 mg, comprimé', 'CODOLIPRANE 500 mg/30 mg, comprimé', 'AMOXICILLINE BIOGARAN 1 g', 'DAFALGAN 1 g, gélule'];
-  const idx3 = labels.map((l, i) => ({ id: i, cis: String(i), label: l, n: F.norm(l) }));
-  let r = F.search(idx3, 'DOPLIPRANE');
-  ok(r.approx && r[0].label.startsWith('DOLIPRANE'), 'faute de frappe : DOPLIPRANE -> DOLIPRANE');
-  r = F.search(idx3, 'amoxiciline 1');
-  ok(r.approx && r[0].label.startsWith('AMOXICILLINE'), 'lettre manquante');
-  ok(F.search(idx3, 'xyzxyz').length === 0, 'pas de faux positif');
-  ok(!F.search(idx3, 'doliprane').approx, 'recherche exacte non marquée approchée');
-  // Performance : 16 000 noms
-  const big = []; for (let i = 0; i < 16000; i++) { const l = `MEDICAMENT${i} ${i % 7 ? 'COMPRIME' : 'GELULE'} SECABLE ${i} mg`; big.push({ id: i, cis: String(i), label: l, n: F.norm(l) }); }
-  const t0 = Date.now(); F.search(big, 'medicamnt gelulle'); const ms = Date.now() - t0;
-  ok(ms < 1500, `recherche approchée en ${ms} ms`);
-  console.log(`fiche : recherche approchée OK (${ms} ms sur 16 000 noms)`);
-}
