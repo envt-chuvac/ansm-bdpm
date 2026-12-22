@@ -12,6 +12,11 @@
   .filter-menu { width: min(24rem, calc(100vw - 1.5rem)); }
   .filter-values { max-height: min(50vh, 22rem); overflow-y: auto; }
   .filter-values .dropdown-item { white-space: normal; font-size: .875rem; }
+  .nav-pos { min-width: 9.5rem; }
+  @media (max-width: 575.98px) { .nav-pos { min-width: 0; } }
+  .panel-chevron { display: inline-block; transition: transform .2s; }
+  #btnPanel.collapsed .panel-chevron { transform: rotate(180deg); }
+  @media (prefers-reduced-motion: reduce) { .panel-chevron, .collapsing { transition: none !important; } }
   .card-header { font-weight: 600; background: var(--bs-body-bg); }
   .card-header .bi { color: var(--bs-primary); }
   dl.fiche dt { font-weight: 500; color: var(--bs-secondary-color); }

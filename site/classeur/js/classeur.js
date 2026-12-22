@@ -37,7 +37,12 @@
   // ---------- Sélection et navigation ----------
   function updateNav() {
     const n = filt.list.length;
-    $('navPos').textContent = !n ? 'Aucune fiche' : filt.pos >= 0 ? `Fiche ${nf(filt.pos + 1)} / ${nf(n)}` : `Hors sélection · ${nf(n)} fiche${n > 1 ? 's' : ''}`;
+    // Libellés courts sur téléphone (les mots entre <span class="d-none d-sm-inline"> sont masqués)
+    const wide = (t) => `<span class="d-none d-sm-inline">${t}</span>`;
+    $('navPos').innerHTML = !n ? 'Aucune fiche'
+      : filt.pos >= 0 ? `${wide('Fiche ')}${nf(filt.pos + 1)} / ${nf(n)}`
+      : `${wide('Hors sélection · ')}— / ${nf(n)}`;
+    $('navPos').title = !n ? 'Aucune fiche ne correspond aux filtres' : filt.pos >= 0 ? '' : 'La fiche affichée ne fait pas partie des fiches retenues par les filtres';
     $('btnFirst').disabled = $('btnPrev').disabled = !n || filt.pos === 0;
     $('btnNext').disabled = $('btnLast').disabled = !n || filt.pos === n - 1;
     if (filt.pos < 0 && n) { $('btnFirst').disabled = $('btnNext').disabled = false; }
@@ -78,6 +83,18 @@
     if (e.key === 'ArrowRight' && !$('btnNext').disabled) { e.preventDefault(); go(filt.pos < 0 ? 0 : filt.pos + 1); }
   });
 
+  // ---------- Volet des filtres : rabattable, état mémorisé sur l'appareil ----------
+  const PANEL_KEY = 'bdpm-classeur-volet';
+  try {
+    if (localStorage.getItem(PANEL_KEY) === 'replie') {
+      $('panel').classList.remove('show');
+      $('btnPanel').classList.add('collapsed');
+      $('btnPanel').setAttribute('aria-expanded', 'false');
+    }
+  } catch (e) { /* stockage indisponible */ }
+  $('panel').addEventListener('shown.bs.collapse', () => { try { localStorage.setItem(PANEL_KEY, 'ouvert'); } catch (e) { /* */ } });
+  $('panel').addEventListener('hidden.bs.collapse', () => { try { localStorage.setItem(PANEL_KEY, 'replie'); } catch (e) { /* */ } });
+
   // ---------- Filtres ----------
   const labelOf = (col, v) => (v === '' ? `(${EMPTY_LABEL[col] || 'vide'})` : v);
 
@@ -90,6 +107,11 @@
   }
 
   function renderFilterButtons() {
+    // Nombre de filtres actifs, visible aussi quand le volet est rabattu
+    const nActive = FILTERS.filter((f) => filt.filters[f.col]).length;
+    $('nFilters').textContent = nActive;
+    $('nFilters').classList.toggle('d-none', !nActive);
+    $('btnPanel').title = (nActive ? `${nActive} filtre${nActive > 1 ? 's' : ''} actif${nActive > 1 ? 's' : ''} · ` : '') + 'afficher ou masquer les filtres';
     $('filters').innerHTML = FILTERS.map((f, i) => {
       const s = summary(f);
       return `<div class="dropdown">

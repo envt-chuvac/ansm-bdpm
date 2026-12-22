@@ -109,6 +109,9 @@ filtres, tous lus dans `CIS_bdpm` : `Denomination_medicament`, `Titulaire`, `Pre
 `Denomination_substance` (une valeur par substance) et `Disponibilite`. Chaque filtre propose ses valeurs à
 cocher, avec le nombre de fiches compte tenu des autres filtres, une recherche dans les valeurs et les
 boutons Tout / Aucun (ou « Cocher les valeurs affichées » pendant une recherche).
+Le volet des filtres se rabat avec le bouton ⛉ (le nombre de filtres actifs reste affiché) ; la ligne de
+navigation reste visible. L'état du volet est mémorisé sur chaque appareil. Sur téléphone, les boutons
+première / dernière fiche et le mot « Fiche » sont masqués pour tenir sur une ligne.
 
 ## Mode démonstration
 
