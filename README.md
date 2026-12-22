@@ -90,11 +90,15 @@ tables (`CIS_bdpm`, `CIS_CIP_bdpm`, `CIS_COMPO_bdpm`, `CIS_CPD_bdpm`, `CIS_CIP_D
 - **Composition** (`CIS_COMPO_bdpm`) : par élément pharmaceutique, fraction thérapeutique sous sa substance active.
 - **Présentations** (`CIS_CIP_bdpm`) : commercialisées d'abord, avec CIP13, taux de remboursement et prix.
 
-## Sélection du médicament
+## Filtres et navigation
 
-- Widget lié à la table `CIS_bdpm` : il suit la ligne sélectionnée dans le document.
-- Barre de recherche : nom (sans accents, plusieurs mots), code CIS, CIP7 ou CIP13. Choisir un résultat
-  déplace aussi le curseur de la table liée.
+Comme la page Grist, le widget parcourt les fiches de fiche en fiche (boutons ⏮ ◀ ▶ ⏭ ou flèches du
+clavier) parmi celles retenues par cinq filtres, tous lus dans `CIS_bdpm` :
+`Denomination_medicament`, `Titulaire`, `Prescription_restreinte`, `Denomination_substance` (une valeur
+par substance) et `Disponibilite`. Chaque filtre propose ses valeurs à cocher, avec le nombre de fiches
+compte tenu des autres filtres, une recherche dans les valeurs et les boutons Tout / Aucun (ou
+« Cocher les affichées » pendant une recherche). Lié à `CIS_bdpm`, le widget suit la ligne
+sélectionnée et déplace le curseur quand on navigue.
 
 Mode démonstration : ouvrir `https://envt-chuvac.github.io/ansm-bdpm/fiche/` dans un navigateur
 (hors de Grist), éventuellement avec `?cis=<code>`.

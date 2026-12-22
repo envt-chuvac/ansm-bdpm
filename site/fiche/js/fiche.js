@@ -63,30 +63,6 @@ const Fiche = (() => {
     return rows.slice().sort((a, b) => rank(a) - rank(b) || txt(a.Libelle_presentation).localeCompare(txt(b.Libelle_presentation), 'fr'));
   }
 
-  // Recherche : tous les mots doivent figurer ; les noms qui commencent par la saisie d'abord
-  function search(index, q, limit = 30, cipIndex = null) {
-    const n = norm(q);
-    if (!n) return [];
-    const digits = q.replace(/\s/g, '');
-    if (/^\d{7,13}$/.test(digits)) {
-      const out = index.filter((m) => m.cis.startsWith(digits));
-      if (cipIndex) {
-        const cis = cipIndex.get(digits);
-        if (cis) { const m = index.find((x) => x.cis === cis); if (m && !out.includes(m)) out.unshift(m); }
-      }
-      return out.slice(0, limit);
-    }
-    const words = n.split(' ');
-    const hits = [];
-    for (const m of index) {
-      if (words.every((w) => m.n.includes(w))) hits.push(m);
-    }
-    // Classement : nom qui commence par la saisie, puis par le premier mot, puis mot entier, puis le reste
-    const rank = (m) => (m.n.startsWith(n) ? 0 : m.n.startsWith(words[0]) ? 1 : (' ' + m.n).includes(' ' + words[0]) ? 2 : 3);
-    hits.sort((a, b) => (rank(a) - rank(b)) || a.n.localeCompare(b.n));
-    return hits.slice(0, limit);
-  }
-
   // Surligne les mots recherchés (comparaison sans accents ni casse)
   function highlight(label, q, esc) {
     const words = norm(q).split(' ').filter(Boolean);
@@ -103,7 +79,47 @@ const Fiche = (() => {
     return open ? out + '</mark>' : out;
   }
 
-  return { highlight, norm, txt, fmtDate, fmtEuro, fmtPct, toRows, groupBy, groupCompo, pickDispo, sortCip, search };
+  // ---------- Filtres (même principe que les filtres épinglés de Grist) ----------
+  // Valeurs d'une cellule sous forme de liste de textes : une cellule vide donne [''] ;
+  // une colonne liste (ex. Dénomination substance) donne une valeur par élément.
+  function cellValues(v) {
+    if (Array.isArray(v)) {
+      const items = (v[0] === 'L' ? v.slice(1) : v).map((x) => txt(x)).filter((x) => x !== '');
+      return items.length ? [...new Set(items)] : [''];
+    }
+    if (v === true) return ['Oui'];
+    if (v === false) return ['Non'];
+    return [txt(v)];
+  }
+
+  // filters : { colId: Set des valeurs retenues } ; absent ou null = toutes les valeurs.
+  // Une fiche est retenue si, pour chaque filtre, l'une de ses valeurs est cochée.
+  function matches(row, filters, except = null) {
+    for (const [col, set] of Object.entries(filters)) {
+      if (!set || col === except) continue;
+      if (!cellValues(row[col]).some((v) => set.has(v))) return false;
+    }
+    return true;
+  }
+  const applyFilters = (rows, filters, except = null) => rows.filter((r) => matches(r, filters, except));
+
+  // Valeurs distinctes d'une colonne et nombre de fiches pour chacune (avec les autres filtres)
+  function facet(rows, col, filters) {
+    const all = new Map();
+    rows.forEach((r) => cellValues(r[col]).forEach((v) => { if (!all.has(v)) all.set(v, 0); }));
+    applyFilters(rows, filters, col).forEach((r) => cellValues(r[col]).forEach((v) => all.set(v, all.get(v) + 1)));
+    return [...all.entries()].map(([value, count]) => ({ value, count }))
+      .sort((a, b) => (a.value === '' ? -1 : b.value === '' ? 1 : a.value.localeCompare(b.value, 'fr', { sensitivity: 'base' })));
+  }
+
+  // Valeurs dont le libellé contient tous les mots saisis (sans accents ni casse)
+  function matchValues(values, q) {
+    const words = norm(q).split(' ').filter(Boolean);
+    if (!words.length) return values;
+    return values.filter((x) => { const n = norm(x.value); return words.every((w) => n.includes(w)); });
+  }
+
+  return { highlight, cellValues, matches, applyFilters, facet, matchValues, norm, txt, fmtDate, fmtEuro, fmtPct, toRows, groupBy, groupCompo, pickDispo, sortCip };
 })();
 if (typeof module !== 'undefined') module.exports = Fiche;
 
@@ -117,14 +133,27 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dash = '<span class="text-secondary">—</span>';
   const val = (v) => (txt(v) ? esc(txt(v)) : dash);
+  const nf = (n) => n.toLocaleString('fr-FR');
+
+  // Filtres de la page « 📄Fiche médicament » (colonnes de CIS_bdpm)
+  const FILTERS = [
+    { col: 'Denomination_medicament', label: 'Dénomination médicament', icon: 'bi-capsule' },
+    { col: 'Titulaire', label: "Titulaire de l'autorisation", icon: 'bi-building' },
+    { col: 'Prescription_restreinte', label: 'Prescription restreinte', icon: 'bi-prescription2' },
+    { col: 'Denomination_substance', label: 'Dénomination substance', icon: 'bi-diagram-3' },
+    { col: 'Disponibilite', label: 'Disponibilité', icon: 'bi-truck' },
+  ];
+  const EMPTY_LABEL = { Disponibilite: 'Aucun signalement', Prescription_restreinte: 'Non renseignée' };
+  const MAX_SHOWN = 300; // valeurs affichées dans une liste de filtre (affiner avec la recherche)
 
   const state = {
-    meds: new Map(),        // rowId -> médicament
-    byCis: new Map(),       // Code_CIS -> médicament
-    index: [],              // { id, cis, n, label }
-    rel: null,              // tables liées indexées par Code_CIS
-    cipIndex: null,         // CIP7 / CIP13 -> Code_CIS
+    rows: [],               // fiches de CIS_bdpm, dans l'ordre de la table
+    byCis: new Map(),       // Code_CIS -> fiche
+    filters: {},            // colId -> Set des valeurs retenues (absent = toutes)
+    list: [],               // fiches retenues par les filtres
+    pos: -1,                // position de la fiche affichée dans list (-1 : hors sélection)
     current: null,          // Code_CIS affiché
+    rel: null,              // tables liées indexées par Code_CIS
     loading: null,
   };
 
@@ -155,10 +184,11 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
         ? 'le widget n\'a pas accès au document. Dans le panneau du widget, accordez l\'accès « complet ».'
         : `table CIS_bdpm inaccessible (${msg})`);
     }
-    state.meds = new Map(meds.map((m) => [m.id, m]));
+    if (meds.length && typeof meds[0].manualSort === 'number') meds.sort((a, b) => a.manualSort - b.manualSort);
+    state.rows = meds;
     state.byCis = new Map(meds.map((m) => [txt(m.Code_CIS), m]));
-    state.index = meds.map((m) => ({ id: m.id, cis: txt(m.Code_CIS), label: txt(m.Denomination_medicament), n: Fiche.norm(m.Denomination_medicament) }));
-    if (state.current) render(state.current);
+    refreshList({ keep: true });
+    renderFilterButtons();
     status('Chargement des présentations, compositions et disponibilités…');
     const [cip, compo, cpd, dispo] = await Promise.all(
       ['CIS_CIP_bdpm', 'CIS_COMPO_bdpm', 'CIS_CPD_bdpm', 'CIS_CIP_Dispo_Spec'].map(fetchRows));
@@ -168,14 +198,9 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
       cpd: Fiche.groupBy(cpd || [], 'Code_CIS'),
       dispo: Fiche.groupBy(dispo || [], 'Code_CIS'),
     };
-    state.cipIndex = new Map();
-    (cip || []).forEach((r) => {
-      if (r.Code_CIP7) state.cipIndex.set(String(r.Code_CIP7), txt(r.Code_CIS));
-      if (r.Code_CIP13) state.cipIndex.set(String(r.Code_CIP13), txt(r.Code_CIS));
-    });
     const missing = [['CIS_CIP_bdpm', cip], ['CIS_COMPO_bdpm', compo], ['CIS_CPD_bdpm', cpd], ['CIS_CIP_Dispo_Spec', dispo]]
       .filter(([, r]) => !r).map(([t]) => t);
-    status(`${meds.length.toLocaleString('fr-FR')} médicaments chargés en ${((Date.now() - t0) / 1000).toFixed(1).replace('.', ',')} s`
+    status(`${nf(meds.length)} médicaments chargés en ${((Date.now() - t0) / 1000).toFixed(1).replace('.', ',')} s`
       + (missing.length ? ` · tables inaccessibles : ${missing.join(', ')}` : ''));
     if (state.current) render(state.current);
   }
@@ -184,7 +209,7 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
     return state.loading;
   }
 
-  // ---------- Rendu ----------
+  // ---------- Rendu de la fiche ----------
   const etatBadge = (s) => {
     const t = txt(s);
     if (!t) return '';
@@ -202,7 +227,12 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
 
   function render(cis) {
     const m = state.byCis.get(cis);
-    if (!m) { $('fiche').classList.add('d-none'); $('empty').classList.remove('d-none'); return; }
+    if (!m) {
+      $('fiche').classList.add('d-none'); $('empty').classList.remove('d-none');
+      $('emptyText').textContent = state.rows.length && !state.list.length
+        ? 'Aucune fiche ne correspond aux filtres.' : 'Chargement des fiches…';
+      return;
+    }
     $('empty').classList.add('d-none'); $('fiche').classList.remove('d-none');
 
     // En-tête
@@ -309,54 +339,165 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
     }
   }
 
-  // ---------- Sélection ----------
-  async function select(cis, { moveCursor = false } = {}) {
+  // ---------- Sélection et navigation ----------
+  function updateNav() {
+    const n = state.list.length;
+    $('navPos').textContent = !n ? 'Aucune fiche' : state.pos >= 0 ? `Fiche ${nf(state.pos + 1)} / ${nf(n)}` : `Hors sélection · ${nf(n)} fiche${n > 1 ? 's' : ''}`;
+    $('btnFirst').disabled = $('btnPrev').disabled = !n || state.pos === 0;
+    $('btnNext').disabled = $('btnLast').disabled = !n || state.pos === n - 1;
+    if (state.pos < 0 && n) { $('btnFirst').disabled = $('btnNext').disabled = false; }
+  }
+
+  function show(cis, { moveCursor = false } = {}) {
     state.current = cis;
+    state.pos = state.list.findIndex((m) => txt(m.Code_CIS) === cis);
     render(cis);
-    window.scrollTo({ top: 0 });
+    updateNav();
     if (moveCursor) {
       const m = state.byCis.get(cis);
       // Synchronise le curseur de la table liée (sans effet si le widget n'est pas lié à CIS_bdpm)
-      if (m) try { await grist.setCursorPos({ rowId: m.id }); } catch (e) { /* ignoré */ }
+      if (m) grist.setCursorPos({ rowId: m.id }).catch(() => {});
     }
   }
 
+  function go(i) {
+    const n = state.list.length;
+    if (!n) return;
+    const m = state.list[Math.max(0, Math.min(n - 1, i))];
+    show(txt(m.Code_CIS), { moveCursor: true });
+    window.scrollTo({ top: 0 });
+  }
+
+  // Recalcule les fiches retenues ; garde la fiche affichée si elle reste dans la sélection
+  function refreshList({ keep = false } = {}) {
+    state.list = Fiche.applyFilters(state.rows, state.filters);
+    const i = state.current ? state.list.findIndex((m) => txt(m.Code_CIS) === state.current) : -1;
+    if (i >= 0 || (keep && state.current && state.byCis.has(state.current))) { show(state.current); return; }
+    if (state.list.length) go(0);
+    else { state.pos = -1; state.current = null; render(null); updateNav(); }
+  }
+
+  $('btnFirst').addEventListener('click', () => go(0));
+  $('btnPrev').addEventListener('click', () => go(state.pos - 1));
+  $('btnNext').addEventListener('click', () => go(state.pos + 1));
+  $('btnLast').addEventListener('click', () => go(state.list.length - 1));
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input, textarea, select, .dropdown-menu') || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowLeft' && !$('btnPrev').disabled) { e.preventDefault(); go(state.pos - 1); }
+    if (e.key === 'ArrowRight' && !$('btnNext').disabled) { e.preventDefault(); go(state.pos < 0 ? 0 : state.pos + 1); }
+  });
+
+  // ---------- Filtres ----------
+  const labelOf = (col, v) => (v === '' ? `(${EMPTY_LABEL[col] || 'vide'})` : v);
+
+  function summary(f) {
+    const set = state.filters[f.col];
+    if (!set) return '';
+    if (set.size === 0) return 'aucune valeur';
+    if (set.size === 1) return labelOf(f.col, [...set][0]);
+    return `${nf(set.size)} valeurs`;
+  }
+
+  function renderFilterButtons() {
+    $('filters').innerHTML = FILTERS.map((f, i) => {
+      const s = summary(f);
+      return `<div class="dropdown">
+        <button class="btn btn-sm ${s ? 'btn-primary' : 'btn-outline-secondary'} dropdown-toggle text-truncate" style="max-width: 22rem"
+          type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" data-f="${i}">
+          <i class="bi ${f.icon} me-1"></i>${esc(f.label)}${s ? ` : <span class="fw-normal">${esc(s)}</span>` : ''}
+        </button>
+        <div class="dropdown-menu p-0 shadow filter-menu" data-menu="${i}"></div>
+      </div>`;
+    }).join('') + (Object.values(state.filters).some(Boolean)
+      ? '<button id="btnReset" class="btn btn-sm btn-link text-decoration-none" type="button"><i class="bi bi-x-circle me-1"></i>Réinitialiser</button>' : '');
+    $('filters').querySelectorAll('[data-bs-toggle=dropdown]').forEach((btn) => {
+      btn.addEventListener('show.bs.dropdown', () => openMenu(+btn.dataset.f));
+      btn.addEventListener('shown.bs.dropdown', () => btn.nextElementSibling.querySelector('input[type=search]')?.focus());
+      btn.addEventListener('hidden.bs.dropdown', () => renderFilterButtons());
+    });
+    const r = $('btnReset');
+    if (r) r.addEventListener('click', () => { state.filters = {}; renderFilterButtons(); refreshList(); });
+  }
+
+  // Menu d'un filtre : recherche, Tout / Aucun, valeurs à cocher avec le nombre de fiches
+  function openMenu(i) {
+    const f = FILTERS[i];
+    const menu = $('filters').querySelector(`[data-menu="${i}"]`);
+    const values = Fiche.facet(state.rows, f.col, state.filters);
+    menu.innerHTML = `
+      <div class="p-2 border-bottom">
+        <input type="search" class="form-control form-control-sm" placeholder="Rechercher une valeur…" aria-label="Rechercher une valeur de ${esc(f.label)}">
+        <div class="d-flex gap-1 mt-2"><button type="button" class="btn btn-sm btn-outline-primary flex-fill" data-act="all"></button>
+          <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-act="none"></button></div>
+      </div>
+      <div class="filter-values py-1"></div>
+      <div class="px-3 py-2 border-top small text-secondary" data-foot></div>`;
+    const input = menu.querySelector('input'); const list = menu.querySelector('.filter-values');
+    let note = '';
+    const isOn = (v) => !state.filters[f.col] || state.filters[f.col].has(v);
+
+    function draw() {
+      const q = input.value;
+      const shown = Fiche.matchValues(values, q);
+      menu.querySelector('[data-act=all]').textContent = q ? `Cocher les ${nf(shown.length)} affichées` : 'Tout';
+      menu.querySelector('[data-act=none]').textContent = q ? 'Décocher les affichées' : 'Aucun';
+      list.innerHTML = shown.slice(0, MAX_SHOWN).map((x, j) => `
+        <label class="dropdown-item d-flex gap-2 align-items-center py-1 ${x.count ? '' : 'text-secondary'}">
+          <input class="form-check-input mt-0 flex-shrink-0" type="checkbox" data-j="${j}" ${isOn(x.value) ? 'checked' : ''}>
+          <span class="flex-grow-1 text-wrap">${x.value === '' ? `<i>${esc(labelOf(f.col, ''))}</i>` : Fiche.highlight(x.value, q, esc)}</span>
+          <span class="badge rounded-pill text-bg-light border mono">${nf(x.count)}</span>
+        </label>`).join('') || '<div class="px-3 py-2 text-secondary">Aucune valeur</div>';
+      list.querySelectorAll('input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => {
+        const v = shown[+cb.dataset.j].value;
+        let set = state.filters[f.col];
+        if (!set) set = new Set(values.map((x) => x.value));
+        if (cb.checked) set.add(v); else set.delete(v);
+        state.filters[f.col] = set.size === values.length ? null : set;
+        apply();
+      }));
+      note = shown.length > MAX_SHOWN ? `${nf(MAX_SHOWN)} valeurs affichées sur ${nf(shown.length)} : affinez la recherche. ` : '';
+      updateFoot();
+    }
+    function bulk(on) {
+      const q = input.value;
+      if (!q) { state.filters[f.col] = on ? null : new Set(); }
+      else {
+        const shown = Fiche.matchValues(values, q);
+        const set = state.filters[f.col] || new Set(values.map((x) => x.value));
+        // « Cocher les affichées » sans autre sélection : ne garder que les valeurs trouvées
+        if (on && !state.filters[f.col]) set.clear();
+        shown.forEach((x) => (on ? set.add(x.value) : set.delete(x.value)));
+        state.filters[f.col] = set.size === values.length ? null : set;
+      }
+      apply(); draw();
+    }
+    function apply() { refreshList(); updateFoot(); }
+    function updateFoot() {
+      const sel = state.filters[f.col];
+      menu.querySelector('[data-foot]').textContent = note + (sel ? `${nf(sel.size)} valeur${sel.size > 1 ? 's' : ''} cochée${sel.size > 1 ? 's' : ''} sur ${nf(values.length)}` : `Toutes les valeurs (${nf(values.length)})`)
+        + ` · ${nf(state.list.length)} fiche${state.list.length > 1 ? 's' : ''}`;
+    }
+    let t = null;
+    input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(draw, 120); });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); bulk(true); } });
+    menu.querySelector('[data-act=all]').addEventListener('click', () => bulk(true));
+    menu.querySelector('[data-act=none]').addEventListener('click', () => bulk(false));
+    draw();
+  }
+
+  // ---------- Liaison avec Grist ----------
   grist.ready({ requiredAccess: 'full', allowSelectBy: true });
   grist.onRecord((rec) => {
     const cis = txt(rec && rec.Code_CIS);
-    if (cis && cis !== state.current) { state.current = cis; if (state.byCis.size) render(cis); ensureLoaded(); }
+    if (!cis || cis === state.current) return;
+    if (state.rows.length) show(cis); else state.current = cis;
+    ensureLoaded();
   });
   ensureLoaded();
 
-  // ---------- Recherche ----------
-  let hits = []; let active = -1; let timer = null;
-  const results = $('results'); const input = $('q');
-  function showResults() {
-    if (!hits.length) {
-      results.innerHTML = input.value.trim() ? '<div class="list-group-item text-secondary">Aucun résultat</div>' : '';
-      results.classList.toggle('d-none', !input.value.trim()); input.setAttribute('aria-expanded', String(!!input.value.trim()));
-      return;
-    }
-    results.innerHTML = hits.map((m, i) => `<div class="list-group-item list-group-item-action ${i === active ? 'active-item' : ''}" role="option" data-i="${i}">
-      <div>${Fiche.highlight(m.label, input.value, esc)}</div><div class="small text-secondary mono">${esc(m.cis)}</div></div>`).join('');
-    results.classList.remove('d-none'); input.setAttribute('aria-expanded', 'true');
-  }
-  function closeResults() { results.classList.add('d-none'); input.setAttribute('aria-expanded', 'false'); active = -1; }
-  function choose(i) { const m = hits[i]; if (!m) return; closeResults(); input.value = ''; input.blur(); select(m.cis, { moveCursor: true }); }
-
-  input.addEventListener('input', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { hits = Fiche.search(state.index, input.value, 30, state.cipIndex); active = hits.length ? 0 : -1; showResults(); }, 120);
+  $('btnReload').addEventListener('click', () => {
+    state.loading = null; state.rel = null;
+    if (state.current) render(state.current);
+    ensureLoaded();
   });
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, hits.length - 1); showResults(); results.children[active]?.scrollIntoView({ block: 'nearest' }); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); showResults(); results.children[active]?.scrollIntoView({ block: 'nearest' }); }
-    else if (e.key === 'Enter') { e.preventDefault(); choose(active); }
-    else if (e.key === 'Escape') closeResults();
-  });
-  results.addEventListener('mousedown', (e) => { const it = e.target.closest('[data-i]'); if (it) { e.preventDefault(); choose(+it.dataset.i); } });
-  input.addEventListener('blur', () => setTimeout(closeResults, 150));
-  input.addEventListener('focus', () => { if (input.value.trim()) showResults(); });
-
-  $('btnReload').addEventListener('click', () => { state.loading = null; state.rel = null; if (state.current) render(state.current); ensureLoaded(); });
 })();

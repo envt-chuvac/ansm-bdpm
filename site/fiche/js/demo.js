@@ -40,6 +40,25 @@
     async setCursorPos() {},
     docApi: {
       async fetchTable(tableId) {
+        const out = await readFile(tableId);
+        if (tableId !== 'CIS_bdpm') return out;
+        // Colonnes formules de CIS_bdpm utilisées par les filtres, recalculées depuis les fichiers.
+        // « Prescription restreinte » dépend de la table Ref_CPD du document : non disponible ici.
+        const [compo, dispo] = await Promise.all([readFile('CIS_COMPO_bdpm'), readFile('CIS_CIP_Dispo_Spec')]);
+        const subst = new Map(); const dispoByCis = new Map();
+        compo.Code_CIS.forEach((c, i) => { if (!subst.has(c)) subst.set(c, []); subst.get(c).push(compo.Denomination_substance[i]); });
+        dispo.Code_CIS.forEach((c, i) => { if (!dispoByCis.has(c)) dispoByCis.set(c, dispo.Libelle_statut[i]); });
+        out.Denomination_substance = out.Code_CIS.map((c) => ['L', ...(subst.get(c) || [])]);
+        out.Disponibilite = out.Code_CIS.map((c) => dispoByCis.get(c) ?? null);
+        out.Prescription_restreinte = out.Code_CIS.map(() => null);
+        return out;
+      },
+    },
+  };
+
+  const cache = new Map();
+  function readFile(tableId) {
+    if (!cache.has(tableId)) cache.set(tableId, (async () => {
         const cols = SCHEMA[tableId];
         if (!cols) throw new Error(`table ${tableId} absente du mode démonstration`);
         const B = await loadEngine();
@@ -50,16 +69,16 @@
         const out = { id: rows.map((_, i) => i + 1) };
         cols.forEach(([colId, type], j) => { out[colId] = rows.map((r) => B.convert(r[j] ?? '', { colId, type }, stats)); });
         return out;
-      },
-    },
-  };
+    })());
+    return cache.get(tableId);
+  }
 
   // ?cis=… : ouvre directement une fiche
   const cis = new URLSearchParams(location.search).get('cis');
   window.addEventListener('DOMContentLoaded', () => {
     const banner = document.createElement('div');
     banner.className = 'alert alert-info rounded-0 border-0 border-bottom small mb-0 py-1 text-center';
-    banner.textContent = 'Mode démonstration hors de Grist : données lues dans la copie publiée de la BDPM.';
+    banner.textContent = 'Mode démonstration hors de Grist : données lues dans la copie publiée de la BDPM (filtre « Prescription restreinte » non renseigné).';
     document.body.prepend(banner);
     if (cis && onRecord) onRecord({ id: 0, Code_CIS: cis });
   });
