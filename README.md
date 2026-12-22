@@ -21,9 +21,9 @@ Ce dépôt contourne le problème :
 
 | Ressource | URL |
 |---|---|
-| Widget | `https://dlafon31.github.io/ansm-bdpm/` |
-| Copie des fichiers | `https://dlafon31.github.io/ansm-bdpm/data/<Fichier>` |
-| Métadonnées | `https://dlafon31.github.io/ansm-bdpm/data/meta.json` |
+| Widget | `https://envt-chuvac.github.io/ansm-bdpm/` |
+| Copie des fichiers | `https://envt-chuvac.github.io/ansm-bdpm/data/<Fichier>` |
+| Métadonnées | `https://envt-chuvac.github.io/ansm-bdpm/data/meta.json` |
 
 `meta.json` contient la date de mise à jour de la base lue dans le bandeau `div.fr-header__tools`
 (« Dernière mise à jour le jj/mm/aaaa »), la date et la taille annoncées de chaque fichier, leur
@@ -35,7 +35,7 @@ de la veille est conservée.
 1. Dépôt `ansm-bdpm` (public) contenant ces fichiers.
 2. *Settings → Pages → Build and deployment → Source* : **GitHub Actions**.
 3. *Actions → Miroir des fichiers BDPM (ANSM) → Run workflow* pour la première publication.
-4. Dans Grist : widget **Personnalisé** → URL `https://dlafon31.github.io/ansm-bdpm/`, accès **complet**.
+4. Dans Grist : widget **Personnalisé** → URL `https://envt-chuvac.github.io/ansm-bdpm/`, accès **complet**.
 
 ## Utilisation
 
@@ -62,3 +62,38 @@ mise à jour de la base est alors demandée.
   été bloquée).
 - Les conditions de prescription nouvelles de `CIS_CPD_bdpm` sont ajoutées à `Ref_CPD`
   (`Prescription_restreinte` à renseigner à la main) et listées dans le journal.
+
+---
+
+# Widget « Fiche médicament »
+
+Reproduit la page « 📄Fiche médicament » du document Grist dans une interface Bootstrap 5 responsive
+(tableaux sur grand écran, listes de cartes sur téléphone, thème clair ou sombre selon Grist).
+
+| Fichier | Rôle |
+|---|---|
+| `site/fiche/index.html` | Mise en page Bootstrap |
+| `site/fiche/js/fiche.js` | Chargement des tables, recherche, rendu des sections |
+| `site/fiche/js/demo.js` | Mode démonstration hors de Grist (lit la copie `data/*.txt`) |
+| `tests/fiche.test.js` | Tests des fonctions sans DOM |
+
+URL du widget : `https://envt-chuvac.github.io/ansm-bdpm/fiche/` — accès **lecture des tables**.
+
+## Contenu
+
+- En-tête : dénomination, code CIS, état de commercialisation, statut, surveillance renforcée,
+  lien « Fiche ANSM » (colonne `Lien_fiche_ANSM`, sinon calculé depuis le code CIS).
+- **Informations générales** : titulaire, procédure AMM, date AMM, forme, voies, statut, état.
+- **Disponibilité** (`CIS_CIP_Dispo_Spec`) : signalement actif (colonne `Actif`), sinon le plus récent.
+- **Conditions de prescription et de délivrance** (`CIS_CPD_bdpm`).
+- **Composition** (`CIS_COMPO_bdpm`) : par élément pharmaceutique, fraction thérapeutique sous sa substance active.
+- **Présentations** (`CIS_CIP_bdpm`) : commercialisées d'abord, avec CIP13, taux de remboursement et prix.
+
+## Sélection du médicament
+
+- Widget lié à la table `CIS_bdpm` : il suit la ligne sélectionnée dans le document.
+- Barre de recherche : nom (sans accents, plusieurs mots), code CIS, CIP7 ou CIP13. Choisir un résultat
+  déplace aussi le curseur de la table liée.
+
+Mode démonstration : ouvrir `https://envt-chuvac.github.io/ansm-bdpm/fiche/` dans un navigateur
+(hors de Grist), éventuellement avec `?cis=<code>`.
