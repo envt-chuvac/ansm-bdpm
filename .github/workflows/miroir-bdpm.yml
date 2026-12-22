@@ -25,7 +25,7 @@ jobs:
       # Fichiers texte + date de mise à jour de la base (bandeau div.fr-header__tools).
       # En cas d'échec d'un fichier, la copie publiée précédemment est reprise.
       - name: Copier les fichiers de la BDPM
-        run: python3 scripts/miroir_bdpm.py site/data https://dlafon31.github.io/ansm-bdpm/data
+        run: python3 scripts/miroir_bdpm.py site/data https:/envt-chuvac.github.io/ansm-bdpm/data
 
       - name: Tests du moteur
         run: npm test
