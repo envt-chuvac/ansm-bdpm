@@ -77,7 +77,8 @@ Reproduit la page « 📄Fiche médicament » du document Grist dans une interfa
 | `site/fiche/js/demo.js` | Mode démonstration hors de Grist (lit la copie `data/*.txt`) |
 | `tests/fiche.test.js` | Tests des fonctions sans DOM |
 
-URL du widget : `https://envt-chuvac.github.io/ansm-bdpm/fiche/` — accès **lecture des tables**.
+URL du widget : `https://envt-chuvac.github.io/ansm-bdpm/fiche/` — accès **complet** : le widget lit plusieurs
+tables (`CIS_bdpm`, `CIS_CIP_bdpm`, `CIS_COMPO_bdpm`, `CIS_CPD_bdpm`, `CIS_CIP_Dispo_Spec`), il n'écrit rien.
 
 ## Contenu
 

@@ -138,15 +138,23 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
   } catch (e) { /* ancienne version de l'API */ }
 
   // ---------- Chargement des données ----------
+  let lastError = null;
   async function fetchRows(tableId) {
-    try { return Fiche.toRows(await grist.docApi.fetchTable(tableId)); } catch (e) { return null; }
+    try { return Fiche.toRows(await grist.docApi.fetchTable(tableId)); } catch (e) { lastError = e; return null; }
   }
 
   async function loadAll() {
     const t0 = Date.now();
     status('Chargement des médicaments…');
     const meds = await fetchRows('CIS_bdpm');
-    if (!meds) throw new Error('table CIS_bdpm inaccessible');
+    if (!meds) {
+      // Lire plusieurs tables du document exige l'accès « complet » : l'accès « lecture de table »
+      // ne donne que la table du widget, et pas par docApi.fetchTable
+      const msg = String((lastError && lastError.message) || lastError || '');
+      throw new Error(!msg || /access|acc[eè]s|permission|denied|refus/i.test(msg)
+        ? 'le widget n\'a pas accès au document. Dans le panneau du widget, accordez l\'accès « complet ».'
+        : `table CIS_bdpm inaccessible (${msg})`);
+    }
     state.meds = new Map(meds.map((m) => [m.id, m]));
     state.byCis = new Map(meds.map((m) => [txt(m.Code_CIS), m]));
     state.index = meds.map((m) => ({ id: m.id, cis: txt(m.Code_CIS), label: txt(m.Denomination_medicament), n: Fiche.norm(m.Denomination_medicament) }));
@@ -313,7 +321,7 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
     }
   }
 
-  grist.ready({ requiredAccess: 'read table', allowSelectBy: true });
+  grist.ready({ requiredAccess: 'full', allowSelectBy: true });
   grist.onRecord((rec) => {
     const cis = txt(rec && rec.Code_CIS);
     if (cis && cis !== state.current) { state.current = cis; if (state.byCis.size) render(cis); ensureLoaded(); }
