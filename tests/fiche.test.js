@@ -38,3 +38,9 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 assert.strictEqual(F.highlight('Comprimé effervescent', 'comprime', esc), '<mark>Comprimé</mark> effervescent');
 assert.strictEqual(F.highlight('A<B', 'b', esc), 'A&lt;<mark>B</mark>');
 console.log('fiche : surlignage OK');
+{
+  const idx2 = ['CODOLIPRANE 500 mg, comprimé effervescent', 'DOLIPRANE 1000 mg, comprimé effervescent', 'PARACETAMOL DOLIPRANE effervescent'].map((l, i) => ({ id: i, cis: String(i), label: l, n: F.norm(l) }));
+  const r = F.search(idx2, 'doliprane efferv').map((m) => m.label);
+  assert.deepStrictEqual(r, ['DOLIPRANE 1000 mg, comprimé effervescent', 'PARACETAMOL DOLIPRANE effervescent', 'CODOLIPRANE 500 mg, comprimé effervescent']);
+  console.log('fiche : classement OK');
+}

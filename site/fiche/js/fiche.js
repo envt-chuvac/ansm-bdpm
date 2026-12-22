@@ -81,7 +81,9 @@ const Fiche = (() => {
     for (const m of index) {
       if (words.every((w) => m.n.includes(w))) hits.push(m);
     }
-    hits.sort((a, b) => (b.n.startsWith(n) - a.n.startsWith(n)) || a.n.localeCompare(b.n));
+    // Classement : nom qui commence par la saisie, puis par le premier mot, puis mot entier, puis le reste
+    const rank = (m) => (m.n.startsWith(n) ? 0 : m.n.startsWith(words[0]) ? 1 : (' ' + m.n).includes(' ' + words[0]) ? 2 : 3);
+    hits.sort((a, b) => (rank(a) - rank(b)) || a.n.localeCompare(b.n));
     return hits.slice(0, limit);
   }
 
