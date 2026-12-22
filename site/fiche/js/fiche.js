@@ -439,8 +439,8 @@ if (typeof window !== 'undefined' && typeof grist !== 'undefined') (() => {
     function draw() {
       const q = input.value;
       const shown = Fiche.matchValues(values, q);
-      menu.querySelector('[data-act=all]').textContent = q ? `Cocher les ${nf(shown.length)} affichées` : 'Tout';
-      menu.querySelector('[data-act=none]').textContent = q ? 'Décocher les affichées' : 'Aucun';
+      menu.querySelector('[data-act=all]').textContent = !q ? 'Tout' : shown.length === 1 ? 'Cocher la valeur affichée' : `Cocher les ${nf(shown.length)} valeurs affichées`;
+      menu.querySelector('[data-act=none]').textContent = q ? 'Décocher les valeurs affichées' : 'Aucun';
       list.innerHTML = shown.slice(0, MAX_SHOWN).map((x, j) => `
         <label class="dropdown-item d-flex gap-2 align-items-center py-1 ${x.count ? '' : 'text-secondary'}">
           <input class="form-check-input mt-0 flex-shrink-0" type="checkbox" data-j="${j}" ${isOn(x.value) ? 'checked' : ''}>
