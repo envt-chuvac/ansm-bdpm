@@ -1,13 +1,14 @@
 /* ==========================================================================
  * Mode démonstration : page ouverte hors de Grist (pas dans un iframe).
  * Remplace l'API Grist par une version en lecture seule qui lit la copie des
- * fichiers de la BDPM publiée par ce dépôt (../data/*.txt).
+ * fichiers de la BDPM publiée par ce dépôt (data/*.txt). Commun aux widgets fiche/ et classeur/.
  * ========================================================================== */
 (() => {
   'use strict';
   if (window.top !== window.self) return; // dans Grist : rien à faire
 
-  const BASE = new URL('../', location.href).href;
+  // Racine du site (ce fichier est dans commun/js/)
+  const BASE = new URL('../../', document.currentScript.src).href;
   const T = 'Text'; const N = 'Numeric'; const D = 'Date';
   const SCHEMA = {
     CIS_bdpm: [['Code_CIS', T], ['Denomination_medicament', T], ['Forme_pharmaceutique', T], ['Voies_d_administration', T],
@@ -78,7 +79,7 @@
   window.addEventListener('DOMContentLoaded', () => {
     const banner = document.createElement('div');
     banner.className = 'alert alert-info rounded-0 border-0 border-bottom small mb-0 py-1 text-center';
-    banner.textContent = 'Mode démonstration hors de Grist : données lues dans la copie publiée de la BDPM (filtre « Prescription restreinte » non renseigné).';
+    banner.textContent = 'Mode démonstration hors de Grist : données lues dans la copie publiée de la BDPM (prescription restreinte non renseignée).';
     document.body.prepend(banner);
     if (cis && onRecord) onRecord({ id: 0, Code_CIS: cis });
   });

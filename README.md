@@ -65,22 +65,34 @@ mise à jour de la base est alors demandée.
 
 ---
 
-# Widget « Fiche médicament »
+# Widgets « Fiche médicament » et « Classeur »
 
-Reproduit la page « 📄Fiche médicament » du document Grist dans une interface Bootstrap 5 responsive
-(tableaux sur grand écran, listes de cartes sur téléphone, thème clair ou sombre selon Grist).
+Deux widgets reprennent la page « 📄Fiche médicament » du document Grist dans une interface Bootstrap 5
+responsive (tableaux sur grand écran, listes de cartes sur téléphone, thème clair ou sombre selon Grist).
+Ils affichent les mêmes sections et ne diffèrent que par la façon de choisir le médicament.
+
+| Widget | URL | Choix du médicament |
+|---|---|---|
+| Fiche médicament | `https://envt-chuvac.github.io/ansm-bdpm/fiche/` | Ligne sélectionnée dans le document, ou barre de recherche (nom, code CIS, CIP7, CIP13) |
+| Classeur | `https://envt-chuvac.github.io/ansm-bdpm/classeur/` | Navigation de fiche en fiche parmi les médicaments retenus par cinq filtres, comme la page Grist |
+
+Accès **complet** pour les deux : ils lisent plusieurs tables (`CIS_bdpm`, `CIS_CIP_bdpm`, `CIS_COMPO_bdpm`,
+`CIS_CPD_bdpm`, `CIS_CIP_Dispo_Spec`) et n'écrivent rien. Liés à `CIS_bdpm`, ils suivent la ligne
+sélectionnée et déplacent le curseur quand on choisit ou parcourt une fiche.
+
+## Organisation du code
 
 | Fichier | Rôle |
 |---|---|
-| `site/fiche/index.html` | Mise en page Bootstrap |
-| `site/fiche/js/fiche.js` | Chargement des tables, recherche, rendu des sections |
-| `site/fiche/js/demo.js` | Mode démonstration hors de Grist (lit la copie `data/*.txt`) |
-| `tests/fiche.test.js` | Tests des fonctions sans DOM |
+| `site/commun/css/fiche.css` | Styles communs |
+| `site/commun/js/fiche-core.js` | Fonctions sans DOM : formats, regroupements, recherche, filtres |
+| `site/commun/js/fiche-ui.js` | Sections de la fiche, chargement des tables, thème, liaison avec Grist |
+| `site/commun/js/demo.js` | Mode démonstration hors de Grist (lit la copie `data/*.txt`) |
+| `site/fiche/index.html`, `site/fiche/js/recherche.js` | Widget « Fiche médicament » : barre de recherche |
+| `site/classeur/index.html`, `site/classeur/js/classeur.js` | Widget « Classeur » : filtres et navigation |
+| `tests/fiche.test.js` | Tests de `fiche-core.js` |
 
-URL du widget : `https://envt-chuvac.github.io/ansm-bdpm/fiche/` — accès **complet** : le widget lit plusieurs
-tables (`CIS_bdpm`, `CIS_CIP_bdpm`, `CIS_COMPO_bdpm`, `CIS_CPD_bdpm`, `CIS_CIP_Dispo_Spec`), il n'écrit rien.
-
-## Contenu
+## Sections de la fiche
 
 - En-tête : dénomination, code CIS, état de commercialisation, statut, surveillance renforcée,
   lien « Fiche ANSM » (colonne `Lien_fiche_ANSM`, sinon calculé depuis le code CIS).
@@ -90,15 +102,16 @@ tables (`CIS_bdpm`, `CIS_CIP_bdpm`, `CIS_COMPO_bdpm`, `CIS_CPD_bdpm`, `CIS_CIP_D
 - **Composition** (`CIS_COMPO_bdpm`) : par élément pharmaceutique, fraction thérapeutique sous sa substance active.
 - **Présentations** (`CIS_CIP_bdpm`) : commercialisées d'abord, avec CIP13, taux de remboursement et prix.
 
-## Filtres et navigation
+## Classeur : filtres et navigation
 
-Comme la page Grist, le widget parcourt les fiches de fiche en fiche (boutons ⏮ ◀ ▶ ⏭ ou flèches du
-clavier) parmi celles retenues par cinq filtres, tous lus dans `CIS_bdpm` :
-`Denomination_medicament`, `Titulaire`, `Prescription_restreinte`, `Denomination_substance` (une valeur
-par substance) et `Disponibilite`. Chaque filtre propose ses valeurs à cocher, avec le nombre de fiches
-compte tenu des autres filtres, une recherche dans les valeurs et les boutons Tout / Aucun (ou
-« Cocher les affichées » pendant une recherche). Lié à `CIS_bdpm`, le widget suit la ligne
-sélectionnée et déplace le curseur quand on navigue.
+Navigation de fiche en fiche (boutons ⏮ ◀ ▶ ⏭ ou flèches du clavier) parmi les fiches retenues par cinq
+filtres, tous lus dans `CIS_bdpm` : `Denomination_medicament`, `Titulaire`, `Prescription_restreinte`,
+`Denomination_substance` (une valeur par substance) et `Disponibilite`. Chaque filtre propose ses valeurs à
+cocher, avec le nombre de fiches compte tenu des autres filtres, une recherche dans les valeurs et les
+boutons Tout / Aucun (ou « Cocher les valeurs affichées » pendant une recherche).
 
-Mode démonstration : ouvrir `https://envt-chuvac.github.io/ansm-bdpm/fiche/` dans un navigateur
-(hors de Grist), éventuellement avec `?cis=<code>`.
+## Mode démonstration
+
+Ouvertes dans un navigateur hors de Grist, les deux pages lisent la copie publiée des fichiers de la BDPM
+(`?cis=<code>` ouvre une fiche). La prescription restreinte, qui dépend de la table `Ref_CPD` du document,
+n'y est pas renseignée.
